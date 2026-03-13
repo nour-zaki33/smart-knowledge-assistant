@@ -1,0 +1,37 @@
+# Environment
+.env
+
+# Virtual Environment
+sk_env/
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Data & Vector Store
+app/data/
+*.faiss
+*.pkl
+
+# IDE
+.vscode/
+.cursor/
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Distribution
+dist/
+build/
+*.egg-info/
