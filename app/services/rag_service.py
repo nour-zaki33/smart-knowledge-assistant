@@ -7,7 +7,6 @@ from app.config import MAX_RETRIEVED_CHUNKS
 class RAGService:
 
     def __init__(self):
-
         self.embedder = EmbeddingService()
         self.vector_store = VectorStore()
         self.llm = LLMService()
@@ -25,7 +24,19 @@ class RAGService:
 
         answer = self.llm.generate_answer(question, context)
 
+        sources = []
+        seen = set()
+        for meta, doc in zip(results["metadatas"], results["documents"]):
+            key = (meta["source"], meta.get("page"))
+            if key not in seen:
+                seen.add(key)
+                sources.append({
+                    "source": meta["source"],
+                    "page": meta.get("page"),
+                    "chunk_text": doc[:200]
+                })
+
         return {
             "answer": answer,
-            "sources": results["metadatas"]
+            "sources": sources
         }

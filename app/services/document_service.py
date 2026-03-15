@@ -1,4 +1,3 @@
-import uuid
 from pathlib import Path
 from app.config import CHUNK_SIZE, CHUNK_OVERLAP, DATA_DIR
 from app.services.embedding_service import EmbeddingService
@@ -15,12 +14,14 @@ class DocumentService:
     def read_pdf(self, file_path):
 
         reader = PyPDF2.PdfReader(file_path)
-        text = ""
+        pages_text = []
 
-        for page in reader.pages:
-            text += page.extract_text()
+        for page_num, page in enumerate(reader.pages, start=1):
+            text = page.extract_text()
+            if text:
+                pages_text.append((page_num, text))
 
-        return text
+        return pages_text
 
     def read_txt(self, file_path):
 
@@ -33,38 +34,49 @@ class DocumentService:
         start = 0
 
         while start < len(text):
-
             end = start + CHUNK_SIZE
             chunk = text[start:end]
-
             chunks.append(chunk)
-
             start += CHUNK_SIZE - CHUNK_OVERLAP
 
         return chunks
 
     def process_document(self, file_path: Path):
 
+        metadatas = []
+        all_chunks = []
+
         if file_path.suffix == ".pdf":
-            text = self.read_pdf(file_path)
+            pages_text = self.read_pdf(file_path)
+
+            for page_num, text in pages_text:
+                chunks = self.chunk_text(text)
+                for chunk in chunks:
+                    all_chunks.append(chunk)
+                    metadatas.append({
+                        "source": file_path.name,
+                        "page": page_num,
+                        "chunk_text": chunk
+                    })
 
         elif file_path.suffix == ".txt":
             text = self.read_txt(file_path)
+            chunks = self.chunk_text(text)
+            for chunk in chunks:
+                all_chunks.append(chunk)
+                metadatas.append({
+                    "source": file_path.name,
+                    "page": None,
+                    "chunk_text": chunk
+                })
 
         else:
             raise ValueError("Unsupported file type")
 
-        chunks = self.chunk_text(text)
-
-        embeddings = self.embedder.embed_documents(chunks)
-
-        ids = [str(uuid.uuid4()) for _ in chunks]
-
-        metadatas = [{"source": file_path.name} for _ in chunks]
+        embeddings = self.embedder.embed_documents(all_chunks)
 
         self.vector_store.add_documents(
-            ids=ids,
             embeddings=embeddings,
-            documents=chunks,
+            documents=all_chunks,
             metadatas=metadatas
         )

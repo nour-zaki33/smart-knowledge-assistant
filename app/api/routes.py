@@ -15,8 +15,11 @@ rag_service = RAGService()
 @router.post("/upload")
 async def upload_document(file: UploadFile = File(...)):
     try:
-        if not file.filename.endswith(".pdf"):
-            raise HTTPException(status_code=400, detail="Only PDF files are allowed")
+        ALLOWED_EXTENSIONS = {".pdf", ".txt", ".docx"}
+        file_ext = Path(file.filename).suffix.lower()
+
+        if file_ext not in ALLOWED_EXTENSIONS:
+            raise HTTPException(status_code=400, detail="Only PDF, TXT, DOCX files are allowed")
         
         file_path = DATA_DIR / file.filename
         
@@ -53,5 +56,33 @@ async def ask_question(request: QuestionRequest):
     
     except HTTPException as e:
         raise e
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    
+@router.delete("/reset")
+async def reset_vector_store():
+    try:
+        doc_service.vector_store.reset()
+        return JSONResponse(status_code=200, content={
+            "success": True,
+            "message": "Vector store cleared"
+        })
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/documents")
+async def list_documents():
+    try:
+        files = list(DATA_DIR.glob("*"))
+        documents = [
+            f.name for f in files
+            if f.suffix in {".pdf", ".txt", ".docx"}
+        ]
+        return JSONResponse(status_code=200, content={
+            "success": True,
+            "documents": documents,
+            "count": len(documents)
+        })
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
